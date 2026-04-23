@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Multi-Switch Flow Table Analyzer</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #1a1a2e; color: #eee; padding: 20px; }
+    h1 { text-align: center; color: #00d4ff; }
+    .summary { display: flex; gap: 20px; justify-content: center; margin: 20px 0; }
+    .card { background: #16213e; padding: 15px 30px; border-radius: 10px; text-align: center; }
+    .card h3 { margin: 0; font-size: 2em; color: #00d4ff; }
+    .card p { margin: 5px 0 0; color: #aaa; }
+    table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+    th { background: #0f3460; padding: 10px; text-align: left; color: #00d4ff; }
+    td { padding: 8px 10px; border-bottom: 1px solid #333; font-size: 0.85em; }
+    .active { background: #0d2b1a; border-left: 4px solid #00ff88; }
+    .unused { background: #2b0d0d; border-left: 4px solid #ff4444; }
+    .switch-title { color: #00d4ff; font-size: 1.3em; margin-top: 30px; }
+    .badge-active { background: #00ff88; color: #000; padding: 2px 8px; border-radius: 10px; font-size: 0.8em; }
+    .badge-unused { background: #ff4444; color: #fff; padding: 2px 8px; border-radius: 10px; font-size: 0.8em; }
+    #refresh-timer { text-align: center; color: #aaa; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>🔀 Multi-Switch Flow Table Analyzer</h1>
+  <div class="summary" id="summary"></div>
+  <div id="refresh-timer">Auto-refreshing every 5 seconds...</div>
+  <div id="tables"></div>
+
+  <script>
+    function fetchFlows() {
+      fetch('/api/flows')
+        .then(res => res.json())
+        .then(data => {
+          let summaryHtml = '';
+          let tablesHtml = '';
+          let totalAll = 0, activeAll = 0, unusedAll = 0;
+
+          for (const [sw, info] of Object.entries(data)) {
+            totalAll += info.total;
+            activeAll += info.active;
+            unusedAll += info.unused;
+
+            tablesHtml += `<h2 class="switch-title">🔁 Switch: ${sw.toUpperCase()} 
+              — Total: ${info.total} | 
+              <span style="color:#00ff88">Active: ${info.active}</span> | 
+              <span style="color:#ff4444">Unused: ${info.unused}</span></h2>`;
+            tablesHtml += `<table>
+              <tr>
+                <th>Status</th><th>Packets</th><th>Bytes</th>
+                <th>Duration(s)</th><th>Src MAC</th><th>Dst MAC</th><th>Actions</th>
+              </tr>`;
+
+            for (const f of info.flows) {
+              const cls = f.status === 'ACTIVE' ? 'active' : 'unused';
+              const badge = f.status === 'ACTIVE'
+                ? '<span class="badge-active">ACTIVE</span>'
+                : '<span class="badge-unused">UNUSED</span>';
+              tablesHtml += `<tr class="${cls}">
+                <td>${badge}</td>
+                <td>${f.packets}</td>
+                <td>${f.bytes}</td>
+                <td>${f.duration}</td>
+                <td>${f.src_mac}</td>
+                <td>${f.dst_mac}</td>
+                <td>${f.actions}</td>
+              </tr>`;
+            }
+            tablesHtml += '</table>';
+          }
+
+          summaryHtml = `
+            <div class="card"><h3>${totalAll}</h3><p>Total Rules</p></div>
+            <div class="card"><h3 style="color:#00ff88">${activeAll}</h3><p>Active Rules</p></div>
+            <div class="card"><h3 style="color:#ff4444">${unusedAll}</h3><p>Unused Rules</p></div>
+          `;
+
+          document.getElementById('summary').innerHTML = summaryHtml;
+          document.getElementById('tables').innerHTML = tablesHtml;
+        });
+    }
+
+    fetchFlows();
+    setInterval(fetchFlows, 5000);
+  </script>
+</body>
+</html>
